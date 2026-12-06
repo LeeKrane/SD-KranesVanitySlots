@@ -1,0 +1,49 @@
+[size=5][b]Kranes Vanity Slots[/b][/size]
+
+Vanity slots for SurrounDead. Pick a different look for what your character wears and keep the stats of the real item. Slots: Torso, Legs, Feet, Gloves, BodyArmor, Headwear, Facewear, Eyewear, Accessory (headset, scarf, shemagh) and Backpack. The real item, its stats and your saves are never changed.
+
+[size=4][b]What it does[/b][/size]
+[list]
+[*]Each slot has its own vanity. A look must come from the same slot: torso looks for the torso, legs looks for the legs, and so on.
+[*]Pick looks in the wardrobe. Open it with Ctrl+F2 (inventory open). The look shows on your character at once. You can change the key in Scripts/config.lua: WardrobeKey (default F2) and WardrobeModifier (default CONTROL).
+[*]Your vanity is kept between sessions. It is one set per install, not per save or character. It is stored in Saved/SaveGames/KranesVanitySlots.txt.
+[*]Take the real item off and the slot shows empty. Put it on and your look is back.
+[/list]
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*]SurrounDead 0.8.0
+[*]UE4SS 4.0.0. The copy that comes with the SDCoop co-op mod works. Do not run two UE4SS copies.
+[/list]
+
+[size=4][b]Install[/b][/size]
+[list=1]
+[*]Close the game.
+[*]Unzip the archive into [i]SurrounDead/Binaries/Win64/ue4ss/Mods/[/i]. You should end up with [i]Mods/SD-KranesVanitySlots/enabled.txt[/i] and a [i]Scripts[/i] folder next to it.
+[*]Start the game. Open the inventory and press Ctrl+F2 to open the wardrobe.
+[/list]
+
+[size=4][b]Co-op[/b][/size]
+Works fine in multiplayer (tested with SDCoop). Sync is built in. Every player must install the same version. Works alongside SDCoop: it re-dresses a client's own character every 2 seconds, and the mod re-applies the look right away, so there is no flicker.
+
+[size=4][b]Uninstall[/b][/size]
+Remove the mod folder. Your saves stay vanilla. Only Saved/SaveGames/KranesVanitySlots.txt is left over and can be deleted.
+
+[size=4][b]Tested[/b][/size]
+[list]
+[*]All slots above, single player and co-op (host plus one friend), Linux (Proton).
+[*]Not tested: the female character, Windows, looks with alternate colours.
+[/list]
+
+[size=4][b]Known limits[/b][/size]
+[list]
+[*]No inventory marker and no right-click menu entry.
+[*]The wardrobe switches to third person while open, blocks camera drag, and restores first person on close, so head items show in the preview.
+[*]Hair and beard visibility stays the game's, so a look over a hair-hiding helmet may look odd.
+[*]Known fault: clearing a vanity on a worn small shemagh leaves the real shemagh slightly low until you take it off and put it on again. The scarf is not affected.
+[*]Known issue: pressing the first-person key many times very quickly while the wardrobe is open can crash the game. Press it normally.
+[*]Restart the game after changing Scripts/config.lua.
+[/list]
+
+[size=4][b]Source and license[/b][/size]
+Open source (MIT): https://github.com/LeeKrane/SD-KranesVanitySlots
