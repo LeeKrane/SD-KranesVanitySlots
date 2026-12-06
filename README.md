@@ -10,6 +10,8 @@ SurrounDead 0.8.0 and UE4SS 4.0.0 (the copy bundled with SDCoop works). Works fi
 
 ## What it does
 
+> **Open your inventory, then press Ctrl+F2 to open the wardrobe.** It does not open outside the inventory.
+
 Per-slot vanity for Torso, Legs, Feet, Gloves, BodyArmor, Headwear, Facewear, Eyewear, Accessory and Backpack. Accessory covers the tactical headset and the scarf or shemagh. A vanity only changes how the worn item looks on your character. The real item, its stats, the inventory and your saves are not touched.
 
 - Same-slot looks only: a Torso look comes from torso items, a Legs look from legs items, and so on.
