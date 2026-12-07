@@ -6,6 +6,7 @@ local Sync = {}
 Sync.HELLO = "hello"
 
 local say = Render.log
+local dbg = Render.debug
 local u = Render.util
 local remote, peers, listeners = {}, {}, {}
 local state = { store = nil, charId = nil, hooked = {}, looping = false, sent = false, got = false, failed = false, role = nil }
@@ -87,7 +88,7 @@ local function role()
       say("sync on, role", r)
       if not state.noted then
         state.noted = true
-        say("sync: SDCoop dress re-runs on the own pawn every 2 s and skips remote pawns; remote looks are re-applied here every 2 s and after OnRep")
+        dbg("sync: SDCoop dress re-runs on the own pawn every 2 s and skips remote pawns; remote looks are re-applied here every 2 s and after OnRep")
       end
     else say("sync off:", r, "(local vanity still works)") end
   end
@@ -102,7 +103,7 @@ local function sendTo(pc, msg, down)
   end)
   if not state.sent then
     state.sent = true
-    say("FIRST SEND", down and "host->client" or "client->host", msg, ok and "ok" or ("ERR " .. tostring(err)))
+    dbg("FIRST SEND", down and "host->client" or "client->host", msg, ok and "ok" or ("ERR " .. tostring(err)))
   end
   if not ok and not state.failed then
     state.failed = true
@@ -197,14 +198,14 @@ function Sync.receive(raw, pc)
   if not VALID[slot] then say("sync dropped unknown slot", slot:sub(1, CLIP)) return end
   if not state.got then
     state.got = true
-    say("FIRST RECEIVE", pc and "client->host" or "host->client", raw)
+    dbg("FIRST RECEIVE", pc and "client->host" or "host->client", raw)
   end
   local name
   if pc then
     name = env.peerName(pc)
     if not peers[name] then
       peers[name] = pc
-      say("sync peer joined", name)
+      dbg("sync peer joined", name)
       env.snapshot(pc)
     elseif slot == Sync.HELLO then env.snapshot(pc) end
   end

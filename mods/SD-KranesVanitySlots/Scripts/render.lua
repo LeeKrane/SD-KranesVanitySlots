@@ -1,6 +1,6 @@
 local Catalog = require("catalog")
 local cok, config = pcall(require, "config")
-if not cok then config = { Log = true } end
+if not cok then config = { debug = false } end
 
 local Render = {}
 Render.config = config
@@ -44,12 +44,15 @@ local REAPPLY_DELAY_MS = 100
 local SAFETY_INTERVAL_MS = 2000
 local applying, pending, hooked, looping = false, {}, {}, false
 function Render.log(...)
-  if not config.Log then return end
   local t = table.pack(...)
   for i = 1, t.n do t[i] = tostring(t[i]) end
   print("[SD-KranesVanitySlots] " .. table.concat(t, " ", 1, t.n) .. "\n")
 end
+function Render.debug(...)
+  if config.debug then Render.log("debug:", ...) end
+end
 local say = Render.log
+local dbg = Render.debug
 
 function Render.dataPath(getenv)
   local base = getenv("LOCALAPPDATA")
@@ -392,7 +395,7 @@ local function seat(actor, da)
   if o then failOnce("seatxf" .. key, "seat orig", key, "loc", o.loc.X, o.loc.Y, o.loc.Z, "rot", o.rot.Pitch, o.rot.Yaw, o.rot.Roll, "scale", o.scale.X) end
   local want = da and Render.socketFor(path(da)) or state.sockets[key]
   if cur == want then return end
-  say("reattach", key, "from", cur, "to", want)
+  dbg("reattach", key, "from", cur, "to", want)
   local ok, err = pcall(function() root:K2_AttachToComponent(call(root, "GetAttachParent"), FName(want), 2, 2, 2, false) end)
   if not ok then failOnce("seat" .. key, "reattach failed", key, err) end
   if ok and not da then setXf(root, state.rel[key], key) end
@@ -457,7 +460,7 @@ local function paint(pawn, def, da, lazy)
     local k = path(pawn) .. def.part
     local n = (state.repaints[k] or 0) + 1
     state.repaints[k] = n
-    if n <= 10 then say("lazy repaint", def.part, n, "from", path(cur), "to", path(mesh)) end
+    if n <= 10 then dbg("lazy repaint", def.part, n, "from", path(cur), "to", path(mesh)) end
   end
   applying = true
   local ok, err = pcall(function()
@@ -509,7 +512,7 @@ function Render.buildCatalog()
   state.das, state.classes = das, classes
   state.catalog = Catalog.build(items)
   for _, slot in ipairs(ORDER) do
-    say("catalog", slot, "found", found[slot] or 0, "usable", #Catalog.looksFor(state.catalog, slot))
+    dbg("catalog", slot, "found", found[slot] or 0, "usable", #Catalog.looksFor(state.catalog, slot))
   end
   return state.catalog
 end

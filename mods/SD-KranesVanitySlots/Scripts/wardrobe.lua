@@ -6,13 +6,11 @@ local Wardrobe = {}
 local prop, call, valid = Render.util.prop, Render.util.call, Render.util.valid
 local muted = false
 local function say(...)
-  if muted then
-    local t = table.pack(...)
-    for i = 1, t.n do t[i] = tostring(t[i]) end
-    local s = table.concat(t, " "):lower()
-    if not (s:find("fail", 1, true) or s:find("error", 1, true)) then return end
-  end
-  Render.log(...)
+  local t = table.pack(...)
+  for i = 1, t.n do t[i] = tostring(t[i]) end
+  local s = table.concat(t, " "):lower()
+  if s:find("fail", 1, true) or s:find("error", 1, true) or s:find("unknown", 1, true) then Render.log(...)
+  elseif not muted then Render.debug(...) end
 end
 
 local FILL, TOP, BOTTOM, LEFT, RIGHT, SELF_HIT_TEST_INVISIBLE = 1, 1, 3, 1, 3, 4

@@ -974,4 +974,22 @@ do
   RegisterHook, ExecuteInGameThread, ExecuteWithDelay, print = rh, rg, rd, rp
   if not ok then error(err, 0) end
 end
+
+do
+  local c = require("config")
+  assert(c.debug == false and c.Log == nil, "debug off by default")
+  local Render = require("render")
+  local out, rp = {}, print
+  print = function(s) out[#out + 1] = s end
+  Render.debug("hidden")
+  Render.log("info")
+  Render.config.debug = true
+  Render.debug("shown")
+  Render.config.debug = false
+  print = rp
+  local all = table.concat(out)
+  assert(not all:find("hidden", 1, true), "debug quiet when off")
+  assert(all:find("[SD-KranesVanitySlots] debug: shown", 1, true), "debug printed when on")
+  assert(all:find("[SD-KranesVanitySlots] info", 1, true), "info printed")
+end
 print("selftest ok")
