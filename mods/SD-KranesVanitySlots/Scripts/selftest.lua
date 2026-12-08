@@ -235,6 +235,7 @@ do
   Sync.reset()
   assert(Sync.role() == "client")
   pawnList[1] = pawn
+  require("render").restarted()
   local st = Store.new()
   st:set("default", "Torso", "x")
   assert(Sync.resendAll(st, "default") == true)
@@ -258,6 +259,7 @@ do
   local obj = { IsValid = function() return true end }
   local pawn = { IsValid = function() return true end, IsLocallyControlled = function() return true end, Controller = obj }
   FindAllOf = function() return { pawn } end
+  Render.restarted()
   StaticFindObject = function() return { IsValid = function() return true end, IsStandalone = function() return true end } end
   Sync.remote.a = { Torso = "x" }
   Sync.peers.p = obj
@@ -652,6 +654,13 @@ do
   assert(Render.setMesh(cB, mX) == true and cB.StaticMesh == mX)
   assert(Render.setMesh(cB, nil) == true and cB.StaticMesh == mB)
   assert(Render.setMesh(cA, nil) == true and cA.StaticMesh == mA)
+  local cOld, cNew = comp("cOld", mA), comp("cNew", mB)
+  cOld.GetAddress = function() return 77 end
+  cNew.GetAddress = cOld.GetAddress
+  Render.setMesh(cOld, mX)
+  Render.setMesh(cNew, mX)
+  Render.setMesh(cNew, nil)
+  assert(cNew.StaticMesh == mB, "reused address restores another item's mesh")
   local function v3(x, y, z) return { X = x, Y = y, Z = z } end
   local function tf(x, sc) return { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = v3(x, 0, 0), Scale3D = v3(sc, sc, sc) } end
   local function da(t) return { EquippedTransform = t } end
@@ -787,13 +796,18 @@ do
     ["HeadwearEquipped?"] = true,
     BP_JigHelperComp = { RepActorsData = { ForEach = function(_, f) f(nil, { get = function() return entry end }) end } },
   })
-  assert(Render.applyRemote(rpawn, "Headwear", lookId, Render.scan(rpawn)) == true)
+  assert(Render.applyRemote(rpawn, "Headwear", lookId) == true)
   assert(rcomp.StaticMesh == meshL and rcomp.mat == matL)
   assert(Render.applyRemote(rpawn, "Headwear", nil) == true)
   assert(rcomp.StaticMesh == mesh0 and rcomp.mat == mat0)
   assert(Render.applyRemote(rpawn, "Headwear", lookId) == true and rcomp.mat == matL)
   assert(Render.applyRemote(rpawn, "Headwear", dir .. "DA_LookB.DA_LookB") == true)
   assert(rcomp.StaticMesh == meshB and rcomp.mat == matB)
+  local meshW = o("/m/worn")
+  classH.GetCDO = function() return o("/cdo", { K2_GetComponentsByClass = function() return { o("/c/cdo", { StaticMesh = meshW }) } end }) end
+  assert(Render.applyRemote(rpawn, "Headwear", dir .. "DA_LookB.DA_LookB") == true)
+  classH.GetCDO = nil
+  assert(rcomp.StaticMesh == meshW, "worn mesh loaded late is not picked up")
   assert(Render.applyRemote(rpawn, "Headwear", nil) == true)
   assert(rcomp.StaticMesh == mesh0 and rcomp.mat == mat0)
   assert(Render.isHead("Headwear") and not Render.isHead("Torso"))
@@ -893,6 +907,7 @@ do
     if c == "PlayerController" then return pcs end
     if c == "BP_PlayerCharacter_C" then return { o("/pawn", { IsLocallyControlled = function() return true end, Controller = mine }) } end
   end
+  Render.restarted()
   assert(Render.localPc() == mine)
   local attaches = 0
   local mesh = o("/m/shirt")
@@ -975,6 +990,58 @@ do
   if not ok then error(err, 0) end
 end
 
+do
+  local Render, Catalog, Store = require("render"), require("catalog"), require("store")
+  local names, finds, comps, addr = 0, 0, 0, 0
+  local function o(name, extra)
+    addr = addr + 1
+    local a = addr
+    local t = { IsValid = function() return true end, GetFullName = function() names = names + 1 return "T " .. name end, GetAddress = function() return a end }
+    for k, v in pairs(extra or {}) do t[k] = v end
+    return t
+  end
+  local kids, walks = {}, 0
+  local root = o("/root", { GetNumChildrenComponents = function() walks = walks + 1 return #kids end, GetChildComponent = function(_, i) return kids[i + 1] end })
+  local pawn = o("/pawn/heads", { IsLocallyControlled = function() return true end, K2_GetRootComponent = function() return root end, Mesh = o("/mesh"),
+    IsActorBeingDestroyed = function() return false end })
+  local das, store = {}, Store.new()
+  for _, s in ipairs({ { "Headwear", "Headwear" }, { "Facewear", "Facewear" }, { "Eyewear", "Eyewear" }, { "Accessory", "Accessories" }, { "Backpack", "Backpacks" } }) do
+    local slot, dir = s[1], s[2]
+    pawn[slot .. "Equipped?"] = true
+    local cls = o("/Game/BP_" .. slot .. "_C", { GetCDO = function() return o("/cdo", { K2_GetComponentsByClass = function() comps = comps + 1 return {} end }) end })
+    local comp = o("/c/" .. slot, { StaticMesh = o("/m/orig" .. slot), SetStaticMesh = function(self, m) self.StaticMesh = m end, GetMaterial = function() end })
+    local actor = o("/a/" .. slot, { GetClass = function() return cls end, K2_GetComponentsByClass = function() comps = comps + 1 return { comp } end,
+      GetAttachParentActor = function() return pawn end })
+    kids[#kids + 1] = o("/ch/" .. slot, { GetOwner = function() return actor end, GetAttachSocketName = function() return slot end })
+    local id = "/Game/Inventory/Items/DataAssets/Equipment/" .. dir .. "/DA_" .. slot .. ".DA_" .. slot
+    das[#das + 1] = o(id, { StaticMeshToInspect = o("/m/look" .. slot), PickupClass = cls })
+    store:set(Render.CHAR_ID, slot, id)
+  end
+  local rf, rs, rp = FindAllOf, StaticFindObject, print
+  FindAllOf = function(c)
+    finds = finds + 1
+    if c == "JigsawItem_DataAsset_C" then return das end
+    if c == "BP_PlayerCharacter_C" then return { pawn } end
+    return {}
+  end
+  StaticFindObject = function(n) return o(n) end
+  print = function() end
+  ExecuteInGameThread, FName = function(f) f() end, function(x) return x end
+  Render.init(store, Catalog.build({}), function() return true end)
+  for _ = 1, 4 do TICK() end
+  walks = 0
+  TICK()
+  local first = walks
+  walks, names, finds, comps = 0, 0, 0, 0
+  TICK()
+  TICK()
+  local steady = walks
+  local cost = { names = names, finds = finds, comps = comps }
+  print, FindAllOf, StaticFindObject, ExecuteInGameThread, FName = rp, rf, rs, nil, nil
+  assert(first == 1, "first tick walks " .. first)
+  assert(steady == 0, "steady ticks walk " .. steady)
+  assert(cost.names == 0 and cost.finds == 0 and cost.comps == 0, "steady ticks: names " .. cost.names .. " finds " .. cost.finds .. " comps " .. cost.comps)
+end
 do
   local c = require("config")
   assert(c.debug == false and c.Log == nil, "debug off by default")

@@ -224,7 +224,7 @@ function ensureLoop()
   LoopAsync(LOOP_MS, function()
     if next(remote) == nil then state.looping = false return true end
     ExecuteInGameThread(function()
-      pcall(function()
+      pcall(Render.batch, function()
         local all = pawns()
         local live, any = {}, false
         for _, ps in ipairs(FindAllOf("PlayerState") or {}) do
@@ -234,11 +234,7 @@ function ensureLoop()
         for key, slots in pairs(remote) do
           local pawn = Sync.pawnFor(all, key, keyOf)
           if not pawn then if any and not live[key] then remote[key] = nil end else
-            local list
-            for slot, look in pairs(slots) do
-              if not list and Render.isHead(slot) then list = Render.scan(pawn) end
-              Render.applyRemote(pawn, slot, look, list)
-            end
+            for slot, look in pairs(slots) do Render.applyRemote(pawn, slot, look) end
           end
         end
       end)

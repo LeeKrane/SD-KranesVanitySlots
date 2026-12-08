@@ -39,7 +39,7 @@ local BY_ONREP = {}
 for slot, d in pairs(SLOTS) do BY_ONREP[d.onrep] = slot d.slot = slot end
 local BY_PART = { Torso = "Torso", Legs = "Legs", Feet = "Feet", Gloves = "Gloves", None = "BodyArmor" }
 
-local state = { store = nil, save = function() return false end, catalog = {}, das = {}, worn = {}, orig = {}, sockets = {}, rel = {}, logged = {}, classes = {}, stable = 0, loaded = false }
+local state = { store = nil, save = function() return false end, catalog = {}, das = {}, worn = {}, orig = {}, sockets = {}, rel = {}, logged = {}, classes = {}, heads = {}, parts = {}, stable = 0, loaded = false }
 local REAPPLY_DELAY_MS = 100
 local SAFETY_INTERVAL_MS = 2000
 local applying, pending, hooked, looping = false, {}, {}, false
@@ -87,6 +87,7 @@ local function call(o, f, ...)
 end
 local function valid(o) return call(o, "IsValid") == true end
 local function path(o) return (tostring((call(o, "GetFullName"))):gsub("^%S+%s+", "")) end
+local function id(o) return call(o, "GetAddress") or path(o) end
 
 local function pickMesh(cs, female)
   local x, y = prop(cs, F_MALE), prop(cs, F_FEMALE)
@@ -96,8 +97,11 @@ local function pickMesh(cs, female)
 end
 
 local function localPawn()
+  local c = state.pawn
+  if valid(c) and call(c, "IsLocallyControlled") == true then return c end
+  state.pawn = nil
   for _, p in ipairs(FindAllOf("BP_PlayerCharacter_C") or {}) do
-    if valid(p) and call(p, "IsLocallyControlled") == true then return p end
+    if valid(p) and call(p, "IsLocallyControlled") == true then state.pawn = p return p end
   end
 end
 Render.localPawn = localPawn
@@ -212,12 +216,18 @@ local function staticComp(actor)
   end
 end
 
-local function sameObj(a, b) return valid(a) and valid(b) and path(a) == path(b) end
+local function sameObj(a, b) return valid(a) and valid(b) and id(a) == id(b) end
 
 local function failOnce(key, ...)
   if state.logged[key] then return end
   state.logged[key] = true
   say(...)
+end
+
+local function noteOnce(key, ...)
+  if state.logged[key] then return end
+  state.logged[key] = true
+  dbg(...)
 end
 
 local function firstWhere(list, test)
@@ -235,7 +245,7 @@ function Render.localPc()
     pc = valid(c) and c or nil
   end
   local name = pc and path(pc) or "none"
-  failOnce("pc" .. #all .. name, "wardrobe local pc", #all, "found, chosen", name)
+  noteOnce("pc" .. #all .. name, "wardrobe local pc", #all, "found, chosen", name)
   return pc
 end
 
@@ -243,7 +253,7 @@ function Render.openInventory()
   local all = FindAllOf("BP_Inventory_C") or {}
   local inv = firstWhere(all, function(i) return call(i, "IsInViewport") == true end)
   local name = inv and path(inv) or "none"
-  failOnce("inv" .. #all .. name, "wardrobe inventory", #all, "found, in viewport", name)
+  noteOnce("inv" .. #all .. name, "wardrobe inventory", #all, "found, in viewport", name)
   return inv
 end
 
@@ -267,7 +277,7 @@ end
 local function setXf(comp, want, key)
   local cur = readXf(comp)
   if not (want and cur) or xfEqual(cur, want) then return end
-  failOnce("xf" .. key, "head fit", key, "from", cur.loc.X, cur.loc.Y, cur.loc.Z, cur.scale.X, "to", want.loc.X, want.loc.Y, want.loc.Z, want.scale.X)
+  noteOnce("xf" .. key, "head fit", key, "from", cur.loc.X, cur.loc.Y, cur.loc.Z, cur.scale.X, "to", want.loc.X, want.loc.Y, want.loc.Z, want.scale.X)
   local ok, err = pcall(function()
     comp:K2_SetRelativeLocationAndRotation(want.loc, want.rot, false, {}, true)
     comp:SetRelativeScale3D(want.scale)
@@ -290,12 +300,13 @@ end
 
 local function applyEquipped(comp, tf, key)
   local ok, err = pcall(function() comp:K2_SetRelativeTransform(tf, false, {}, true) end)
-  failOnce("eq" .. key, "head fit", key, ok and "ok" or ("failed " .. tostring(err)),
+  local log = ok and noteOnce or failOnce
+  log("eq" .. key, "head fit", key, ok and "ok" or ("failed " .. tostring(err)),
     "loc", tf.Translation.X, tf.Translation.Y, tf.Translation.Z, "quat", tf.Rotation.X, tf.Rotation.Y, tf.Rotation.Z, tf.Rotation.W, "scale", tf.Scale3D.X)
 end
 
-function Render.setMesh(comp, mesh, mat, eq)
-  local key = path(comp)
+function Render.setMesh(comp, mesh, mat, eq, key)
+  key = key or path(comp)
   local o = state.orig[key]
   if not o then
     for k, v in pairs(state.orig) do
@@ -303,13 +314,13 @@ function Render.setMesh(comp, mesh, mat, eq)
     end
     o = { comp = comp, mesh = prop(comp, "StaticMesh"), mat = call(comp, "GetMaterial", 0), xf = readXf(comp) }
     state.orig[key] = o
-    if o.xf then failOnce("orig" .. key, "head orig", key, "loc", o.xf.loc.X, o.xf.loc.Y, o.xf.loc.Z, "scale", o.xf.scale.X) end
+    if o.xf then noteOnce("orig" .. key, "head orig", key, "loc", o.xf.loc.X, o.xf.loc.Y, o.xf.loc.Z, "scale", o.xf.scale.X) end
   end
   if not o.applied and o.xf and o.xf.loc.X == 0 and o.xf.loc.Y == 0 and o.xf.loc.Z == 0 then
     local cur = readXf(comp)
     if cur and not xfEqual(cur, o.xf) then
       o.xf = cur
-      failOnce("reorig" .. key, "head orig late", key, "loc", cur.loc.X, cur.loc.Y, cur.loc.Z, "scale", cur.scale.X)
+      noteOnce("reorig" .. key, "head orig late", key, "loc", cur.loc.X, cur.loc.Y, cur.loc.Z, "scale", cur.scale.X)
     end
   end
   local want = mesh or o.mesh
@@ -321,10 +332,10 @@ function Render.setMesh(comp, mesh, mat, eq)
     ok = sok
   end
   if mesh and eq then
-    local sig = eqSig(path(want), eq)
+    local sig = eqSig(id(want), eq)
     local same = o.applied == sig
     if not same or drifted(comp, eq) then
-      if same then failOnce("drift" .. key .. sig, "head drift", key, sig) end
+      if same then noteOnce("drift" .. key .. sig, "head drift", key, sig) end
       o.applied = sig
       applyEquipped(comp, eq, key .. sig)
     end
@@ -347,13 +358,16 @@ function Render.setMesh(comp, mesh, mat, eq)
 end
 
 local function wornMesh(da)
-  local ok, mesh = pcall(function()
+  local ok, mesh, known = pcall(function()
     local pc = prop(da, "PickupClass")
     local cdo = valid(pc) and call(pc, "GetCDO")
-    local comp = valid(cdo) and staticComp(cdo)
-    return comp and prop(comp, "StaticMesh")
+    if not valid(cdo) then return nil, false end
+    local comp = staticComp(cdo)
+    local m = comp and prop(comp, "StaticMesh")
+    return valid(m) and m or nil, true
   end)
-  if ok and valid(mesh) then return mesh end
+  if ok then return mesh, known end
+  return nil, false
 end
 
 local function num3(v, k1, k2, k3, k4)
@@ -376,7 +390,14 @@ Render.equipped = equipped
 
 local function lookParts(da)
   if not da then return end
-  return wornMesh(da) or prop(da, "StaticMeshToInspect"), prop(da, "AlternateMaterialToInspect"), equipped(da)
+  local k = id(da)
+  local p = state.parts[k]
+  if not p then
+    local worn, known = wornMesh(da)
+    p = { worn or prop(da, "StaticMeshToInspect"), prop(da, "AlternateMaterialToInspect"), equipped(da), path(da) }
+    if known then state.parts[k] = p end
+  end
+  return p[1], p[2], p[3], p[4]
 end
 
 function Render.socketFor(name)
@@ -384,16 +405,16 @@ function Render.socketFor(name)
   return (n:find("scarf", 1, true) or n:find("shemagh", 1, true)) and "Scarf" or "Headwear"
 end
 
-local function seat(actor, da)
+local function seat(actor, da, key)
   local root = call(actor, "K2_GetRootComponent")
   if not valid(root) then return end
-  local key = path(actor)
+  key = key or path(actor)
   local cur = str(call(root, "GetAttachSocketName"))
   state.sockets[key] = state.sockets[key] or cur
   state.rel[key] = state.rel[key] or readXf(root)
   local o = state.rel[key]
-  if o then failOnce("seatxf" .. key, "seat orig", key, "loc", o.loc.X, o.loc.Y, o.loc.Z, "rot", o.rot.Pitch, o.rot.Yaw, o.rot.Roll, "scale", o.scale.X) end
-  local want = da and Render.socketFor(path(da)) or state.sockets[key]
+  if o then noteOnce("seatxf" .. key, "seat orig", key, "loc", o.loc.X, o.loc.Y, o.loc.Z, "rot", o.rot.Pitch, o.rot.Yaw, o.rot.Roll, "scale", o.scale.X) end
+  local want = da and Render.socketFor(select(4, lookParts(da))) or state.sockets[key]
   if cur == want then return end
   dbg("reattach", key, "from", cur, "to", want)
   local ok, err = pcall(function() root:K2_AttachToComponent(call(root, "GetAttachParent"), FName(want), 2, 2, 2, false) end)
@@ -407,35 +428,54 @@ local function missing(def, why)
   return false
 end
 
+local function headComp(pawn, def)
+  local k, classes = id(pawn) .. def.slot, state.classes[def.slot]
+  local c = state.heads[k]
+  if c and classes and classes[c.class] and valid(c.comp) and valid(c.actor) and sameObj(call(c.actor, "GetAttachParentActor"), pawn) then return c.comp, c.actor, nil, c end
+  local list = Render.scan(pawn)
+  local hit = Render.pick(list, "Jig.PlayerSlot." .. def.slot, def.socket, classes)
+  local comp = hit and staticComp(hit.actor)
+  c = comp and { comp = comp, actor = hit.actor, class = hit.class, key = path(comp), akey = path(hit.actor) } or nil
+  state.heads[k] = c
+  return comp, hit and hit.actor, list, c
+end
+
 local function paintActor(pawn, def, da)
   getCatalog()
-  local list = Render.scan(pawn)
-  local hit = Render.pick(list, "Jig.PlayerSlot." .. def.slot, def.socket, state.classes[def.slot])
-  local comp = hit and staticComp(hit.actor)
+  local comp, actor, list, h = headComp(pawn, def)
   if not comp then
     local seen = {}
     for _, e in ipairs(list) do seen[#seen + 1] = "[" .. (e.raw or e.class) .. "]@" .. tostring(e.socket) end
     return missing(def, "actor not found: socket " .. def.socket .. ", attached " .. table.concat(seen, ", "))
   end
   state.logged[def.tile] = nil
-  if def.slot == "Accessory" then seat(hit.actor, da) end
-  return Render.setMesh(comp, lookParts(da))
+  if def.slot == "Accessory" then seat(actor, da, h.akey) end
+  local mesh, mat, eq = lookParts(da)
+  return Render.setMesh(comp, mesh, mat, eq, h.key)
 end
 
 function Render.isHead(slot) return SLOTS[slot] ~= nil and SLOTS[slot].tile ~= nil end
 
 function Render.scan(pawn)
+  local k = state.scans and path(pawn)
+  if k and state.scans[k] then return state.scans[k] end
   local list = repActors(pawn)
   for _, e in ipairs(attached(pawn)) do list[#list + 1] = e end
+  if k then state.scans[k] = list end
   return list
 end
 
-local function paintRemote(pawn, def, lookId, list)
+function Render.batch(f)
+  state.scans = {}
+  local ok, err = pcall(f)
+  state.scans = nil
+  if not ok then error(err, 0) end
+end
+
+local function paintRemote(pawn, def, lookId)
   getCatalog()
-  local k = path(pawn) .. def.tile
-  list = list or Render.scan(pawn)
-  local hit = Render.pick(list, "Jig.PlayerSlot." .. def.slot, def.socket, state.classes[def.slot])
-  local comp = hit and staticComp(hit.actor)
+  local k = id(pawn) .. def.tile
+  local comp, actor, _, h = headComp(pawn, def)
   if not comp then
     if not state.logged[k] then state.logged[k] = true say("remote head slot", def.slot, "actor not found") end
     return false
@@ -443,8 +483,9 @@ local function paintRemote(pawn, def, lookId, list)
   state.logged[k] = nil
   local da = lookId and getDA(lookId)
   if lookId and not da then return false end
-  if def.slot == "Accessory" then seat(hit.actor, da) end
-  return Render.setMesh(comp, lookParts(da))
+  if def.slot == "Accessory" then seat(actor, da, h.akey) end
+  local mesh, mat, eq = lookParts(da)
+  return Render.setMesh(comp, mesh, mat, eq, h.key)
 end
 
 local function paint(pawn, def, da, lazy)
@@ -454,7 +495,7 @@ local function paint(pawn, def, da, lazy)
   local mesh = pickMesh(cs, def.gendered and not male)
   if not (valid(comp) and mesh) then return false end
   local cur = meshOf(comp)
-  if lazy and cur and path(cur) == path(mesh) then return true end
+  if lazy and cur and id(cur) == id(mesh) then return true end
   if lazy and cur then
     state.repaints = state.repaints or {}
     local k = path(pawn) .. def.part
@@ -532,10 +573,10 @@ end
 
 function Render.looks(slot) return Catalog.looksFor(getCatalog(), slot) end
 
-function Render.applyRemote(pawn, slot, lookId, list)
+function Render.applyRemote(pawn, slot, lookId)
   local def = SLOTS[slot]
   if not def or not valid(pawn) or call(pawn, "IsLocallyControlled") == true or prop(pawn, def.flag) ~= true then return false end
-  if def.tile then return paintRemote(pawn, def, lookId, list) end
+  if def.tile then return paintRemote(pawn, def, lookId) end
   if lookId then return Render.apply(pawn, slot, lookId, { lazy = true }) end
   local da = realDA(pawn, slot)
   return da ~= nil and paint(pawn, def, da, true)
@@ -545,7 +586,7 @@ function Render.refresh(pawn, slot, lazy)
   local def = SLOTS[slot]
   if not def or not valid(pawn) or not state.loaded then return end
   local flag = prop(pawn, def.flag)
-  if def.tile then failOnce("flag" .. slot .. tostring(flag), "flag", def.flag, tostring(flag)) end
+  if def.tile then noteOnce("flag" .. slot .. tostring(flag), "flag", def.flag, tostring(flag)) end
   if flag ~= true then
     state.worn[slot] = nil
     if def.tile then state.logged[def.tile] = nil end
@@ -589,7 +630,7 @@ local function tick()
 end
 
 function Render.restarted()
-  state.settle, state.stable, state.loaded, state.worn, state.catalog, state.repaints = 3, 0, false, {}, {}, {}
+  state.settle, state.stable, state.loaded, state.worn, state.catalog, state.repaints, state.heads, state.parts, state.pawn = 3, 0, false, {}, {}, {}, {}, {}, nil
   pending = {}
 end
 
@@ -622,6 +663,7 @@ local function onHook(fn)
     pcall(function()
       local pawn, slot = hookTarget(fn, ctx, table.unpack(args, 1, args.n))
       if not slot then return end
+      state.heads[id(pawn) .. slot] = nil
       if not SLOTS[slot].tile then pcall(reapply, pawn, slot, true) end
       local k = path(pawn) .. slot
       if pending[k] then return end
@@ -652,7 +694,7 @@ function Render.init(store, catalog, save)
   if not looping then
     looping = pcall(LoopAsync, SAFETY_INTERVAL_MS, function()
       ExecuteInGameThread(function()
-        pcall(tick)
+        pcall(Render.batch, tick)
       end)
       return false
     end)

@@ -14,6 +14,8 @@ Game 0.8.0, Linux (Proton), single player and co-op (host plus one friend). Auto
 | Co-op sync with SDCoop: set, clear, late join, reconnect, respawn, save and restart | tested |
 | Clearing a vanity on a worn small shemagh | known fault: the real shemagh stays slightly low until re-equipped |
 | Rapid first-person key presses while the wardrobe is open | known issue: can crash the game |
+| No stutter every 2 s with all looks worn; looks follow a swapped or re-worn item, single player and co-op | tested |
+| Swapping or changing the real item | known behaviour: the look flashes or vanishes for a moment |
 | Broken `config.lua` falls back to defaults | not tested |
 | `debug = true` writes `debug:` lines to `UE4SS.log`; `false` writes none | not tested |
 | Female character, Windows, looks with alternate colours | not tested |

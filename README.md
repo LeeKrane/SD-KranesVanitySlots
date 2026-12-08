@@ -35,6 +35,7 @@ Remove the mod folder. Your saves stay vanilla. Only `KranesVanitySlots.txt` rem
 - Hair and beard visibility stays the game's, so a look over a hair-hiding helmet may look odd.
 - Known fault: clearing a vanity on a worn small shemagh (Shemagh2) leaves the real shemagh slightly low until you take it off and put it on again. The scarf is not affected.
 - Known issue: pressing the first-person key many times very quickly while the wardrobe is open can crash the game. Press it normally.
+- Swapping or changing the real item can make the look flash or vanish for a moment before it returns.
 - Restart the game after changing `config.lua`.
 - `debug` in `Scripts/config.lua` (default `false`): log every step to `UE4SS.log` with the prefix `[SD-KranesVanitySlots] debug:`. Turn on only when reporting a problem. Errors are always logged.
 
