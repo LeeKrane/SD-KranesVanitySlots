@@ -14,6 +14,7 @@ local MAX_RAW, MAX_KEYS, CLIP = 512, 16, 64
 local LOOP_MS = 2000
 local JOIN_DELAY_MS = 6000
 local HELLO_TRIES = 15
+local HELLO_SKIP = math.ceil(JOIN_DELAY_MS / LOOP_MS)
 
 local VALID = { [Sync.HELLO] = true }
 for _, s in ipairs(Render.ORDER) do VALID[s] = true end
@@ -218,29 +219,30 @@ function Sync.receive(raw, pc)
   for _, fn in ipairs(listeners) do pcall(fn, key, slot, look) end
 end
 
+local function applyRemotes()
+  local all = pawns()
+  local live, any = {}, false
+  for _, ps in ipairs(FindAllOf("PlayerState") or {}) do
+    local id = u.call(ps, "GetPlayerId")
+    if type(id) == "number" then live[tostring(math.floor(id))] = true any = true end
+  end
+  for key, slots in pairs(remote) do
+    local pawn = Sync.pawnFor(all, key, keyOf)
+    if not pawn then if any and not live[key] then remote[key] = nil end else
+      for slot, look in pairs(slots) do Render.applyRemote(pawn, slot, look) end
+    end
+  end
+end
+
+local function remoteTick()
+  if next(remote) == nil then return end
+  pcall(Render.batch, applyRemotes)
+end
+
 function ensureLoop()
   if state.looping then return end
   state.looping = true
-  LoopAsync(LOOP_MS, function()
-    if next(remote) == nil then state.looping = false return true end
-    ExecuteInGameThread(function()
-      pcall(Render.batch, function()
-        local all = pawns()
-        local live, any = {}, false
-        for _, ps in ipairs(FindAllOf("PlayerState") or {}) do
-          local id = u.call(ps, "GetPlayerId")
-          if type(id) == "number" then live[tostring(math.floor(id))] = true any = true end
-        end
-        for key, slots in pairs(remote) do
-          local pawn = Sync.pawnFor(all, key, keyOf)
-          if not pawn then if any and not live[key] then remote[key] = nil end else
-            for slot, look in pairs(slots) do Render.applyRemote(pawn, slot, look) end
-          end
-        end
-      end)
-    end)
-    return false
-  end)
+  LoopInGameThreadWithDelay(LOOP_MS, remoteTick)
 end
 
 local function text(p)
@@ -275,6 +277,20 @@ local function installHooks()
   end
 end
 
+local function helloTick()
+  if state.helloSent or state.helloTries > HELLO_TRIES + HELLO_SKIP then return end
+  state.helloTries = state.helloTries + 1
+  if state.helloTries > HELLO_SKIP then state.helloSent = Sync.resendAll(state.store, state.charId) end
+end
+
+local function onRestart()
+  installHooks()
+  state.helloTries, state.helloSent = 0, false
+  if state.helloLooping then return end
+  state.helloLooping = true
+  LoopInGameThreadWithDelay(LOOP_MS, helloTick)
+end
+
 function Sync.init(store, charId)
   state.store, state.charId = store, charId
   Sync.onReceive(function(key, slot, look)
@@ -286,18 +302,7 @@ function Sync.init(store, charId)
     if look then Render.applyRemote(pawn, slot, look) end
   end
   installHooks()
-  pcall(RegisterHook, "/Script/Engine.PlayerController:ClientRestart", function()
-    installHooks()
-    state.helloGen = (state.helloGen or 0) + 1
-    local gen, tries, sent = state.helloGen, 0, false
-    local skip = math.ceil(JOIN_DELAY_MS / LOOP_MS)
-    LoopAsync(LOOP_MS, function()
-      tries = tries + 1
-      if sent or gen ~= state.helloGen or tries > HELLO_TRIES + skip then return true end
-      if tries > skip then ExecuteInGameThread(function() sent = Sync.resendAll(store, charId) end) end
-      return false
-    end)
-  end)
+  pcall(RegisterHook, "/Script/Engine.PlayerController:ClientRestart", onRestart)
 end
 
 return Sync

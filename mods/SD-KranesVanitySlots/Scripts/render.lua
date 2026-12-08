@@ -43,7 +43,7 @@ local BY_PART = { Torso = "Torso", Legs = "Legs", Feet = "Feet", Gloves = "Glove
 local state = { store = nil, save = function() return false end, catalog = {}, das = {}, worn = {}, orig = {}, sockets = {}, rel = {}, logged = {}, classes = {}, byClass = {}, heads = {}, parts = {}, hid = {}, skins = {}, stable = 0, loaded = false }
 local REAPPLY_DELAY_MS = 100
 local SAFETY_INTERVAL_MS = 2000
-local applying, pending, hooked, looping = false, {}, {}, false
+local applying, pending, hooked, looping, flushing = false, {}, {}, false, false
 function Render.log(...)
   local t = table.pack(...)
   for i = 1, t.n do t[i] = tostring(t[i]) end
@@ -721,7 +721,7 @@ end
 
 function Render.restarted()
   state.settle, state.stable, state.loaded, state.worn, state.catalog, state.repaints, state.heads, state.parts, state.pawn = 3, 0, false, {}, {}, {}, {}, {}, nil
-  pending = {}
+  pending, flushing = {}, false
 end
 
 function Render.setLocal(slot, lookId)
@@ -746,6 +746,22 @@ local function reapply(pawn, slot, lazy)
   end
 end
 
+local function flushPending()
+  flushing = false
+  local due = {}
+  for k, e in pairs(pending) do
+    if e.ready then due[k] = e else e.ready = true end
+  end
+  for k, e in pairs(due) do
+    pending[k] = nil
+    pcall(reapply, e.pawn, e.slot)
+  end
+  if next(pending) and not flushing then
+    flushing = true
+    ExecuteInGameThreadWithDelay(REAPPLY_DELAY_MS, flushPending)
+  end
+end
+
 local function onHook(fn)
   return function(ctx, ...)
     if applying or not state.loaded then return end
@@ -757,13 +773,11 @@ local function onHook(fn)
       if not SLOTS[slot].tile then pcall(reapply, pawn, slot, true) end
       local k = path(pawn) .. slot
       if pending[k] then return end
-      pending[k] = true
-      ExecuteWithDelay(REAPPLY_DELAY_MS, function()
-        ExecuteInGameThread(function()
-          pending[k] = nil
-          pcall(reapply, pawn, slot)
-        end)
-      end)
+      pending[k] = { pawn = pawn, slot = slot, ready = not flushing }
+      if not flushing then
+        flushing = true
+        ExecuteInGameThreadWithDelay(REAPPLY_DELAY_MS, flushPending)
+      end
     end)
   end
 end
@@ -776,18 +790,15 @@ function installHooks()
   end
 end
 
+local function safetyTick() pcall(Render.batch, tick) end
+
 function Render.init(store, catalog, save)
   Render.restarted()
   state.store, state.catalog, state.save = store, catalog, save
   installHooks()
   pcall(RegisterHook, "/Script/Engine.PlayerController:ClientRestart", Render.restarted)
   if not looping then
-    looping = pcall(LoopAsync, SAFETY_INTERVAL_MS, function()
-      ExecuteInGameThread(function()
-        pcall(Render.batch, tick)
-      end)
-      return false
-    end)
+    looping = pcall(LoopInGameThreadWithDelay, SAFETY_INTERVAL_MS, safetyTick)
   end
 end
 

@@ -989,16 +989,8 @@ function Wardrobe.init(s)
   Wardrobe.bindKey(Render.config)
   local ok, err = pcall(RegisterHook, "/Script/Engine.PlayerController:ClientRestart", Wardrobe.requestClose)
   if not ok then say("wardrobe hook failed", err) end
-  if LoopInGameThreadWithDelay then
-    local lok, lerr = pcall(LoopInGameThreadWithDelay, POLL_MS, guarded)
-    if lok then return end
-    say("wardrobe game-thread loop unavailable", lerr)
-  end
-  local aok, aerr = pcall(LoopAsync, POLL_MS, function()
-    ExecuteInGameThread(guarded)
-    return false
-  end)
-  if not aok then say("wardrobe loop failed", aerr) end
+  local lok, lerr = pcall(LoopInGameThreadWithDelay, POLL_MS, guarded)
+  if not lok then say("wardrobe loop failed", lerr) end
 end
 
 function Wardrobe.bindKey(cfg)

@@ -6,6 +6,7 @@
 - "Reset all looks" now asks before it clears every look.
 - New Hide item choice: a slot looks empty while the real item stays worn and keeps its stats.
 - Looks with the same name get a short tag to tell them apart.
+- Fixed a crash that could happen at random during play.
 
 ## v0.2
 - Fixed a short stutter every two seconds while wearing head, face, eye, accessory or backpack looks.

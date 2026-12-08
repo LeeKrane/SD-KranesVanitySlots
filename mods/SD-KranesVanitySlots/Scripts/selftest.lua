@@ -814,9 +814,8 @@ do
   end
   StaticFindObject = function(n) return o(n) end
   local loops = {}
-  LoopAsync = function(_, f) loops[#loops + 1] = f end
-  ExecuteInGameThread = function(f) f() end
-  ExecuteWithDelay = function() end
+  LoopInGameThreadWithDelay = function(_, f) loops[#loops + 1] = f end
+  ExecuteInGameThreadWithDelay = function() end
   local real = print
   print = function() end
   local lookId = dir .. "DA_Look.DA_Look"
@@ -893,7 +892,7 @@ do
   Render.refresh(lpawn, "Headwear")
   assert(c4.StaticMesh == meshL)
   print = real
-  FindAllOf, StaticFindObject, LoopAsync, ExecuteInGameThread, ExecuteWithDelay = nil, nil, nil, nil, nil
+  FindAllOf, StaticFindObject, LoopInGameThreadWithDelay, ExecuteInGameThreadWithDelay = nil, nil, nil, nil
 end
 do
   do
@@ -930,14 +929,14 @@ do
         local rest = isOpen and line:gsub("^.-function%s*%b()", "", 1) or line
         assert(not hit(rest, banned), n .. ".lua:" .. ln .. " registers a hook inside a callback")
       end
-      if isOpen and not line:find("end%)+%s*$") then indents[#indents + 1] = ind
+      if isOpen and not line:find("end%)*%s*$") then indents[#indents + 1] = ind
       elseif #indents > 0 and ind == indents[#indents] and line:match("^%s*end%)") then indents[#indents] = nil end
     end
     f:close()
   end
 end
 do
-  local rh, rg, rd, rp = RegisterHook, ExecuteInGameThread, ExecuteWithDelay, print
+  local rh, rg, rd, rp = RegisterHook, LoopInGameThreadWithDelay, ExecuteInGameThreadWithDelay, print
   local ok, err = pcall(function()
   local Render = require("render")
   local function o(name, extra)
@@ -991,8 +990,7 @@ do
   end
   local regs, delayed = {}, {}
   RegisterHook = function(n, ...) regs[n] = { ... } end
-  ExecuteInGameThread = function(f) f() end
-  ExecuteWithDelay = function(_, f) delayed[#delayed + 1] = f end
+  ExecuteInGameThreadWithDelay = function(_, f) delayed[#delayed + 1] = f end
   local store = Store.new()
   store:set(Render.CHAR_ID, "Torso", daId)
   Render.init(store, Catalog.build({}), function() return true end)
@@ -1038,11 +1036,13 @@ do
   lattaches = 0
   hook(ctx(lpawn), lcomp, real_, nil, true, part("Legs"), false)
   assert(lattaches == 0)
-  assert(#delayed > 0)
+  assert(#delayed == 1, "reapplies share one delayed flush")
+  for _ = 1, 3 do if #delayed == 0 then break end table.remove(delayed, 1)() end
+  assert(#delayed == 0, "delayed flush drains the reapply queue")
   print = real
   FindAllOf, StaticFindObject, FName = nil, nil, nil
   end)
-  RegisterHook, ExecuteInGameThread, ExecuteWithDelay, print = rh, rg, rd, rp
+  RegisterHook, LoopInGameThreadWithDelay, ExecuteInGameThreadWithDelay, print = rh, rg, rd, rp
   if not ok then error(err, 0) end
 end
 
@@ -1162,4 +1162,13 @@ do
   StaticFindObject = sfo
   assert(ok, err)
 end
+for _, n in ipairs({ "catalog.lua", "codec.lua", "config.lua", "main.lua", "render.lua", "store.lua", "sync.lua", "ui.lua", "wardrobe.lua" }) do
+  local f = assert(io.open(n, "rb"))
+  local s = f:read("*a")
+  f:close()
+  for _, p in ipairs({ "LoopAsync", "ExecuteWithDelay", "ExecuteInGameThread%(%s*function" }) do
+    assert(not s:find(p), n .. " runs Lua off the game thread or passes an inline callback: " .. p)
+  end
+end
+
 print("selftest ok")
