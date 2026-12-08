@@ -1,5 +1,7 @@
 local Catalog = {}
 
+Catalog.HIDE = "!hide"
+
 function Catalog.build(items)
   local c = {}
   for _, it in ipairs(items) do
@@ -19,6 +21,7 @@ function Catalog.looksFor(c, slot)
 end
 
 function Catalog.has(c, slot, lookId)
+  if lookId == Catalog.HIDE then return true end
   return c[slot] ~= nil and c[slot][lookId] == true
 end
 

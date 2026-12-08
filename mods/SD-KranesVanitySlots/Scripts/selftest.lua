@@ -312,28 +312,84 @@ do
     { id = "/E/a/DA_A.DA_A", slot = "Torso", hasModel = true },
   })
   local rows = Wardrobe.rows(cat, "Torso", "/E/b/DA_B.DA_B")
-  assert(#rows == 3 and rows[1].id == nil and rows[1].selected == false)
-  assert(rows[2].id == "/E/a/DA_A.DA_A" and rows[2].name == "A" and rows[2].selected == false)
-  assert(rows[3].name == "B" and rows[3].selected == true)
+  assert(#rows == 4 and rows[1].id == nil and rows[1].kind == "worn" and rows[1].name == "Show worn item" and rows[1].selected == false)
+  assert(rows[2].id == Catalog.HIDE and rows[2].kind == "hide" and rows[2].name == "Hide item" and rows[2].selected == false)
+  assert(rows[3].id == "/E/a/DA_A.DA_A" and rows[3].name == "A" and rows[3].tag == nil and rows[3].selected == false)
+  assert(rows[4].name == "B" and rows[4].selected == true)
   assert(Wardrobe.rows(cat, "Torso", nil)[1].selected == true)
+  assert(Wardrobe.rows(cat, "Torso", Catalog.HIDE)[2].selected == true and Wardrobe.rows(cat, "Torso", Catalog.HIDE)[1].selected == false)
   assert(Wardrobe.pretty("/G/DA_MilitaryJacket.DA_MilitaryJacket") == "Military Jacket" and Wardrobe.pretty("x/DA_PoloShirt1.DA_PoloShirt1") == "Polo Shirt 1" and Wardrobe.pretty("DA_Robe") == "Robe" and Wardrobe.pretty("DA_NVGoggles") == "NV Goggles")
-  assert(Wardrobe.rows(cat, "Torso", nil, function(id) return "N" .. id end)[2].name == "N/E/a/DA_A.DA_A")
+  assert(Wardrobe.rows(cat, "Torso", nil, function(id) return "N" .. id end)[3].name == "N/E/a/DA_A.DA_A")
   local empty = Wardrobe.rows(cat, "Legs", nil)
-  assert(#empty == 1 and empty[1].id == nil)
-  local o = Render.ORDER
-  local sb8 = Wardrobe.slotButtons(o, "Legs")
-  assert(#sb8 == 10 and sb8[1].slot == "Torso" and sb8[2].selected == true and sb8[1].selected == false and sb8[10].slot == "Backpack")
+  assert(#empty == 2 and empty[1].id == nil and empty[2].id == Catalog.HIDE)
   assert(Wardrobe.startValue("Backpack") == 1 and Wardrobe.startValue("Torso") == 0.5)
-  assert(Wardrobe.slotButtons(o, nil)[1].selected == false)
-  for _, r in ipairs({ { 1280, 720, 1 }, { 1920, 1080, 1 }, { 1920, 1080, 1.5 }, { 3840, 2160, 2 }, { 800, 600, 1 } }) do
-    local lay = Wardrobe.layout(r[1], r[2], r[3])
-    assert(lay.w * r[3] <= 0.7 * r[1] + 1 and lay.h * r[3] <= 0.75 * r[2] + 1)
-    assert(lay.pic <= lay.bodyH and lay.pic + 12 + lay.gridW <= lay.inner + 1)
-    assert(lay.cols == 3 and lay.cols * (lay.tileW + lay.gap) + 20 == lay.gridW and lay.tileW >= 60 and lay.tileH == lay.clearH and lay.bodyH > 0 and lay.inner - lay.pic - 12 - lay.gridW < lay.cols + 1)
-    assert(#o * lay.slot + (#o + 2) * lay.gap + 36 <= lay.inner and lay.slot >= 40, r[1])
-    assert(lay.slot + 32 + 16 + lay.bodyH <= lay.innerH + 1)
-    assert(lay.pic + lay.clearH + 2 * lay.gap + 24 <= lay.bodyH + 1 and lay.clearH > 0)
+  local ids = { "HeavyCoat1", "HeavyCoat2", "GhillieSuitTopFall", "GhillieSuitTopGreen", "Beanie", "Beanie2", "ShirtWithLogo1", "ShirtWithLogo2",
+    "SportShoes1", "SportShoes2", "PolicePlateCarrier", "PolicePlateCarrier2", "SheriffPlateCarrier", "BlackEnhancedMilitaryRespirator",
+    "EnhancedMilitaryRespirator", "Robe" }
+  local items = {}
+  for _, t in ipairs(ids) do items[#items + 1] = { id = "/T/DA_" .. t .. ".DA_" .. t, slot = "Torso", hasModel = true } end
+  local dup = Catalog.build(items)
+  local NAMES = { HeavyCoat = "Heavy Coat", GhillieSuitTop = "Ghillie Suit Top", Beanie = "Beanie", ShirtWithLogo = "Shirt",
+    SportShoes = "Sports Shoes", PolicePlateCarrier = "Police Plate Carrier", SheriffPlateCarrier = "Police Plate Carrier",
+    BlackEnhancedMilitaryRespirator = "Enhanced Military Respirator", EnhancedMilitaryRespirator = "Enhanced Military Respirator", Robe = "Robe" }
+  local function dn(id)
+    local t = id:match("DA_(%w+)%.")
+    for k, v in pairs(NAMES) do if t:match("^" .. k .. "%d*$") or t == k .. "Fall" or t == k .. "Green" then return v end end
+    return "?" .. id
   end
+  local tagOf = {}
+  for _, r in ipairs(Wardrobe.rows(dup, "Torso", nil, dn)) do if r.kind == nil then tagOf[r.id:match("DA_(%w+)%.")] = r.tag or false end end
+  local want = { HeavyCoat1 = "1", HeavyCoat2 = "2", GhillieSuitTopFall = "Fall", GhillieSuitTopGreen = "Green", Beanie = "1", Beanie2 = "2",
+    ShirtWithLogo1 = "1", ShirtWithLogo2 = "2", SportShoes1 = "1", SportShoes2 = "2", PolicePlateCarrier = "1", PolicePlateCarrier2 = "2",
+    SheriffPlateCarrier = "Sheriff", BlackEnhancedMilitaryRespirator = "Black", EnhancedMilitaryRespirator = "1", Robe = false }
+  for k, v in pairs(want) do assert(tagOf[k] == v, k .. " tag " .. tostring(tagOf[k]) .. " want " .. tostring(v)) end
+  assert(Wardrobe.plain("Heavy Coat", "2") == "Heavy Coat · 2" and Wardrobe.plain("Robe", nil) == "Robe")
+  local function flat(p) local t = {} for _, s in ipairs(p) do t[#t + 1] = s.em and ("<" .. s.text .. ">") or s.text end return table.concat(t) end
+  local H = Catalog.HIDE
+  local function led(...) local l = Wardrobe.ledger(...) return l.kind .. "|" .. flat({ l.look }) .. "|" .. flat({ l.worn }) end
+  assert(led("/x", "Black Ops Jacket", "Military Jacket") == "set|<Black Ops Jacket>|Military Jacket")
+  assert(led("/x", "Aviators", nil) == "wait|<Aviators>|Nothing")
+  assert(led(H, nil, "Black Military Gloves") == "hid|<Hidden>|Black Military Gloves")
+  assert(led(H, nil, nil) == "hid|<Hidden>|Nothing")
+  assert(led(nil, nil, "Shemagh · 1") == "none|None|Shemagh · 1")
+  assert(led(nil, nil, nil) == "none|None|Nothing")
+  local order = table.concat(Wardrobe.ORDER, ",")
+  assert(order == "Facewear,Headwear,Eyewear,Accessory,Torso,Gloves,Legs,Feet,BodyArmor,Backpack", order)
+  local inOrder = {}
+  for _, s in ipairs(Wardrobe.ORDER) do inOrder[s] = true end
+  for _, s in ipairs(Render.ORDER) do assert(inOrder[s], s) end
+  assert(table.concat(Wardrobe.LEGEND, ",") == "set,wait,hid,none")
+  assert(Wardrobe.BADGE.set == "Look on" and Wardrobe.BADGE.wait == "Not worn" and Wardrobe.BADGE.hid == "Hidden" and Wardrobe.BADGE.none == "No look")
+  assert(Wardrobe.resetText(7) == "7 slots go back to showing what you wear. Hidden items show again.")
+  assert(Wardrobe.resetText(1) == "1 slot goes back to showing what you wear. Hidden items show again.")
+  for _, n in ipairs({ "Heavy Military Body Armor · 2", "Large Black Military Backpack" }) do
+    assert(Wardrobe.cut(n, Wardrobe.LOOK_EMS) == n, n)
+  end
+  assert(Wardrobe.ems("Enhanced Military Respira… · Black") > Wardrobe.LOOK_EMS)
+  assert(Wardrobe.cut("Heavy Military Body Armor · 2", Wardrobe.VALUE_EMS) == "Heavy Military Body Armor · 2")
+  local wl = Wardrobe.wornLine(nil, "Military Jacket")
+  assert(not wl.warn and flat(wl.parts) == "You wear <Military Jacket>. Pick a look to show instead, or hide it.")
+  wl = Wardrobe.wornLine(H, "Military Jacket")
+  assert(not wl.warn and flat(wl.parts) == "You wear <Military Jacket>. It is hidden: the slot looks empty.")
+  wl = Wardrobe.wornLine("/x", nil)
+  assert(wl.warn and flat(wl.parts) == "Nothing worn in this slot. A look shows once you wear an item here.")
+  assert(Wardrobe.angle(0.5) == "0°" and Wardrobe.angle(1) == "180°" and Wardrobe.angle(0) == "-180°" and Wardrobe.angle(0.75) == "90°" and Wardrobe.angle(0.501) == "0°")
+  assert(Wardrobe.count(0) == "0 looks" and Wardrobe.count(1) == "1 look" and Wardrobe.count(41) == "41 looks")
+  local ems = Wardrobe.ems
+  assert(ems("MW") > ems("ab") and ems("ab") > ems("il") and ems("") == 0)
+  assert(Wardrobe.cut("Riot Helmet", 8.6) == "Riot Helmet")
+  local s = Wardrobe.cut("Military Tactical Helmet", 6)
+  assert(s:sub(-3) == "…" and ems(s) <= 6 and ("Military Tactical Helmet"):find(s:sub(1, -4), 1, true) == 1 and not s:find(" …", 1, true), s)
+  local n, t = Wardrobe.lookText("Military Tactical Helmet", "2", 8.6)
+  assert(n:sub(-3) == "…" and t == "2" and ems(n .. " · " .. t) <= 8.6, n)
+  n, t = Wardrobe.lookText("Large Pocketed Pants", "Camouflage Green", 8.6)
+  assert(t ~= "" and ems(n .. " · " .. t) <= 8.6 and ems(n) >= 3, n .. "|" .. t)
+  n, t = Wardrobe.lookText("Riot Helmet", nil, 8.6)
+  assert(n == "Riot Helmet" and t == nil)
+  local Ui = require("ui")
+  local c = Ui.srgb("DB751A", 0.5)
+  assert(math.abs(c.R - 0.7084) < 0.001 and math.abs(c.G - 0.1779) < 0.001 and math.abs(c.B - 0.0103) < 0.001 and c.A == 0.5)
+  assert(Ui.C.night.A == 0.94 and Ui.C.amber.R == c.R and Ui.C.sel_fill and Ui.C.ok and Ui.C.warn and Ui.C.line and Ui.C.btn_hover)
   local sets, sent, okSet = {}, {}, true
   local rs, sb = Render.setLocal, Sync.broadcast
   Render.setLocal = function(s, l) sets[#sets + 1] = s .. tostring(l) return okSet end
@@ -513,7 +569,7 @@ do
     assert(Wardrobe.shot(c) == false)
     assert(cap.CaptureSource == 5 and cap.PrimitiveRenderMode == 0 and cap.TextureTarget == orig and cap.FOVAngle == 90)
     assert(seenSrc == 5)
-    assert(log[1] == "show" and log[#log] == "clear" and math.abs(placed[1] - Wardrobe.frame(nil, { Z = 0 }, { Z = 90 }, 35, 0.5).dist) < 1e-6 and placed[#placed] == 9)
+    assert(log[1] == "show" and log[#log] == "clear" and math.abs(placed[1] - Wardrobe.frame(nil, { Z = 0 }, { Z = 90 }, 35, 0.9, true).dist) < 1e-6 and placed[#placed] == 9)
     assert(seenFov == 35 and cap.FOVAngle == 90 and lightAt == 90 and lightGone == nil and c.light ~= nil)
     Wardrobe.release(c)
     assert(lightGone == true and c.light == nil)
@@ -855,7 +911,7 @@ do
       assert(not before:find(p, 1, true), p .. " in wardrobe.lua outside Wardrobe.init")
     end
   end
-  local names = { "catalog", "codec", "config", "main", "render", "store", "sync", "wardrobe" }
+  local names = { "catalog", "codec", "config", "main", "render", "store", "sync", "ui", "wardrobe" }
   local opener = { "ExecuteInGameThread%(", "ExecuteWithDelay%(", "LoopAsync%(", "NotifyOnNewObject%(" }
   local banned = { "RegisterHook", "NotifyOnNewObject", "installHooks%(", "RegisterKeyBind" }
   local function hit(s, list)
@@ -1058,5 +1114,52 @@ do
   assert(not all:find("hidden", 1, true), "debug quiet when off")
   assert(all:find("[SD-KranesVanitySlots] debug: shown", 1, true), "debug printed when on")
   assert(all:find("[SD-KranesVanitySlots] info", 1, true), "info printed")
+end
+do
+  local Catalog, Store, Codec = require("catalog"), require("store"), require("codec")
+  local H = Catalog.HIDE
+  assert(H == "!hide")
+  local cat = Catalog.build({ { id = "/G/DA_A.DA_A", slot = "Torso", hasModel = true } })
+  assert(Catalog.has(cat, "Torso", H) and Catalog.has(cat, "Legs", H) and not Catalog.has(cat, "Torso", "!other"))
+  for _, l in ipairs(Catalog.looksFor(cat, "Torso")) do assert(l ~= H) end
+  local s = Store.new()
+  s:set("default", "Gloves", H)
+  assert(Catalog.resolve(cat, s, "default", "Gloves", true) == H and Catalog.resolve(cat, s, "default", "Gloves", false) == nil)
+  assert(Store.decode(s:encode()):get("default", "Gloves") == H)
+  local k, sl, lk = Codec.decode(Codec.encode("7", "Gloves", H))
+  assert(k == "7" and sl == "Gloves" and lk == H)
+end
+do
+  local Render = require("render")
+  assert(Render.skinPath("Hands", true) == "/Game/PlayerModel/BodyParts/SK_Chr_Hands.SK_Chr_Hands")
+  assert(Render.skinPath("Arms", false) == "/Game/PlayerModel/BodyParts/Female/SK_Chr_Female_Arms.SK_Chr_Female_Arms")
+  assert(Render.skinPath("Torso", true) == "/Game/PlayerModel/BodyParts/Male/SK_Chr_Male_Torso.SK_Chr_Male_Torso")
+  local sets, objs = {}, {}
+  local function obj(name) return { IsValid = function() return true end, GetAddress = function() return name end, GetFullName = function() return "X " .. name end } end
+  local function comp(name, mesh)
+    local c = obj(name)
+    c.SkeletalMeshAsset = mesh
+    c.SetSkeletalMeshAsset = function(self, m) sets[#sets + 1] = name .. "=" .. (m and m:GetAddress() or "nil") self.SkeletalMeshAsset = m end
+    c.SetMaterial = function() sets[#sets + 1] = name .. ".mat" end
+    return c
+  end
+  local sfo = StaticFindObject
+  StaticFindObject = function(p) objs[p] = objs[p] or obj(p) return objs[p] end
+  local pawn = obj("pawn")
+  pawn["IsPlayerMale?"], pawn.SkinColor = true, obj("skin")
+  pawn.Clothing_Gloves, pawn.Hands = comp("Clothing_Gloves", obj("glove")), comp("Hands", nil)
+  local ok, err = pcall(function()
+    assert(Render.hide(pawn, "Gloves") == true)
+    assert(table.concat(sets, ",") == "Clothing_Gloves=nil,Hands=/Game/PlayerModel/BodyParts/SK_Chr_Hands.SK_Chr_Hands,Hands.mat", table.concat(sets, ","))
+    local n = #sets
+    assert(Render.hide(pawn, "Gloves") == true and #sets == n, "hide again changes nothing")
+    pawn.Hands.SkeletalMeshAsset = nil
+    assert(Render.hide(pawn, "Gloves") == true and #sets == n + 2, "a re-dress that nulled the skin is undone")
+    pawn.Clothing_Armor = comp("Clothing_Armor", obj("vest"))
+    sets = {}
+    assert(Render.hide(pawn, "BodyArmor") == true and table.concat(sets, ",") == "Clothing_Armor=nil")
+  end)
+  StaticFindObject = sfo
+  assert(ok, err)
 end
 print("selftest ok")

@@ -16,6 +16,10 @@ Game 0.8.0, Linux (Proton), single player and co-op (host plus one friend). Auto
 | Rapid first-person key presses while the wardrobe is open | known issue: can crash the game |
 | No stutter every 2 s with all looks worn; looks follow a swapped or re-worn item, single player and co-op | tested |
 | Swapping or changing the real item | known behaviour: the look flashes or vanishes for a moment |
+| Wardrobe slot list: states (look on, not worn, hidden, no look), slot looks with Back, worn line, look grid, This slot / Whole body, Turn, Reset all looks with its confirmation, Close Wardrobe, Esc closes everything | tested |
+| Hide item on clothing and head slots: slot looks empty, stats unchanged, survives save and reload | tested |
+| Hide item in co-op: the other player sees the slot empty | tested |
+| Same-name looks show a variant tag | tested |
 | Broken `config.lua` falls back to defaults | not tested |
 | `debug = true` writes `debug:` lines to `UE4SS.log`; `false` writes none | not tested |
 | Female character, Windows, looks with alternate colours | not tested |
@@ -26,5 +30,6 @@ Game 0.8.0, Linux (Proton), single player and co-op (host plus one friend). Auto
 2. Take items off and put them on: the slot shows empty, then the look returns.
 3. Save, quit, reload: looks return without pressing a key.
 4. Open the wardrobe in first and third person: the camera does not move on mouse drag, the head shows in the preview, the perspective is restored on close.
-5. Co-op, host and friend: each sees the other's looks. Change a look, reconnect, respawn, restart: no crash, no look inside the head.
-6. Unzip the release archive into a clean `Mods` folder: only `enabled.txt` and `Scripts/*.lua` (no `selftest.lua`).
+5. Set Hide item on Torso and Headwear: the slot looks empty, the slot list shows "Hidden". Take the item off and put it on: still hidden. Save, quit, reload: still hidden.
+6. Co-op, host and friend: each sees the other's looks. Host sets Hide item on Torso and Headwear: the friend sees both slots empty; Show worn item brings them back for the friend. Friend sets Hide item on their own Torso and Headwear and waits 5 s: both stay empty on both screens. Change a look, reconnect, respawn, restart: no crash, no look inside the head.
+7. Unzip the release archive into a clean `Mods` folder: only `enabled.txt` and `Scripts/*.lua` (no `selftest.lua`).

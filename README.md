@@ -2,7 +2,8 @@
 
 UE4SS Lua mod for SurrounDead that adds vanity slots: show a different look on a worn clothing or armor slot while the real item keeps its stats. Source in `mods/SD-KranesVanitySlots`.
 
-![Wardrobe](showcase1.jpg)
+![Wardrobe slot list](showcase1.jpg)
+![Wardrobe slot looks](showcase2.jpg)
 
 ## Requirements
 
@@ -15,8 +16,10 @@ SurrounDead 0.8.0 and UE4SS 4.0.0 (the copy bundled with SDCoop works). Works fi
 Per-slot vanity for Torso, Legs, Feet, Gloves, BodyArmor, Headwear, Facewear, Eyewear, Accessory and Backpack. Accessory covers the tactical headset and the scarf or shemagh. A vanity only changes how the worn item looks on your character. The real item, its stats, the inventory and your saves are not touched.
 
 - Same-slot looks only: a Torso look comes from torso items, a Legs look from legs items, and so on.
-- Wardrobe: open it with Ctrl+F2 (inventory open). The result shows live on the character. Change the key in `Scripts/config.lua`: `WardrobeKey` (a UE4SS `Key` name, default `F2`) and `WardrobeModifier` (a `ModifierKey` name, default `CONTROL`). An unknown name logs a line and falls back to the default.
+- Wardrobe: open it with Ctrl+F2 (inventory open). It opens on the slot list, which shows each slot's look, what you wear and a status. Click a slot to open its looks beside the list; Back returns to the list. The preview frames the slot or the whole body. "Reset all looks" asks first, then sets every slot back to what you wear. The result shows live on the character. Change the key in `Scripts/config.lua`: `WardrobeKey` (a UE4SS `Key` name, default `F2`) and `WardrobeModifier` (a `ModifierKey` name, default `CONTROL`). An unknown name logs a line and falls back to the default.
 - One vanity per install, not per save or character. It is stored in `Saved/SaveGames/KranesVanitySlots.txt`.
+- Hide item: the slot looks empty while the real item stays worn and keeps its stats. Show worn item removes the look.
+- Looks with the same name get a short tag (for example "Heavy Coat · 2") to tell them apart.
 - Taking the real item off shows an empty slot, putting it on shows the look again.
 - Co-op sync runs over a `VS1|` message channel. SDCoop re-dresses a client's own character every 2 s; the mod re-applies the look in a pre-hook, so there is no flicker.
 

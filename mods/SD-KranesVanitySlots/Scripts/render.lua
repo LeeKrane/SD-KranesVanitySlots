@@ -37,9 +37,10 @@ local SLOTS = {
 }
 local BY_ONREP = {}
 for slot, d in pairs(SLOTS) do BY_ONREP[d.onrep] = slot d.slot = slot end
+local SKIN = { Torso = { "Torso", "Arms", "Biceps" }, Legs = { "Legs", "LowerThighs", "LowerLegs" }, Feet = { "Feet" }, Gloves = { "Hands" }, BodyArmor = {} }
 local BY_PART = { Torso = "Torso", Legs = "Legs", Feet = "Feet", Gloves = "Gloves", None = "BodyArmor" }
 
-local state = { store = nil, save = function() return false end, catalog = {}, das = {}, worn = {}, orig = {}, sockets = {}, rel = {}, logged = {}, classes = {}, heads = {}, parts = {}, stable = 0, loaded = false }
+local state = { store = nil, save = function() return false end, catalog = {}, das = {}, worn = {}, orig = {}, sockets = {}, rel = {}, logged = {}, classes = {}, byClass = {}, heads = {}, parts = {}, hid = {}, skins = {}, stable = 0, loaded = false }
 local REAPPLY_DELAY_MS = 100
 local SAFETY_INTERVAL_MS = 2000
 local applying, pending, hooked, looping = false, {}, {}, false
@@ -423,6 +424,61 @@ local function seat(actor, da, key)
 end
 Render.seat = seat
 
+function Render.skinPath(part, male)
+  if part == "Hands" then return "/Game/PlayerModel/BodyParts/SK_Chr_Hands.SK_Chr_Hands" end
+  local g = male and "Male" or "Female"
+  local n = "SK_Chr_" .. g .. "_" .. part
+  return "/Game/PlayerModel/BodyParts/" .. g .. "/" .. n .. "." .. n
+end
+
+local function skin(part, male)
+  local p = Render.skinPath(part, male)
+  local s = state.skins[p]
+  if valid(s) then return s end
+  local ok, found = pcall(StaticFindObject, p)
+  s = ok and valid(found) and found or nil
+  state.skins[p] = s
+  if not s then failOnce("skin" .. p, "skin mesh not found", p) end
+  return s
+end
+
+local function hideClothing(pawn, def)
+  local comp = prop(pawn, def.comp)
+  if not valid(comp) then return false end
+  local ok = true
+  if meshOf(comp) then
+    local err
+    ok, err = pcall(function() comp:SetSkeletalMeshAsset(nil) end)
+    if not ok then failOnce("hide" .. def.slot, "hide failed", def.slot, err) end
+  end
+  local male, color = prop(pawn, "IsPlayerMale?") ~= false, prop(pawn, "SkinColor")
+  for _, part in ipairs(SKIN[def.slot]) do
+    local bc, s = prop(pawn, part), skin(part, male)
+    local cur = valid(bc) and s and meshOf(bc)
+    if valid(bc) and s and not (cur and id(cur) == id(s)) then
+      local sok, err = pcall(function() bc:SetSkeletalMeshAsset(s) end)
+      if sok and valid(color) then pcall(function() bc:SetMaterial(0, color) end) end
+      if not sok then failOnce("skinset" .. part, "skin failed", part, err) end
+    end
+  end
+  return ok
+end
+
+local function headVisible(pawn, def, comp, on)
+  local k = id(pawn) .. def.slot
+  local h = state.hid[k]
+  if on or (h and not sameObj(h, comp)) then
+    state.hid[k] = nil
+    if valid(h) and call(h, "IsVisible") == false then pcall(function() h:SetVisibility(true, false) end) end
+    if on then return true end
+  end
+  state.hid[k] = comp
+  if call(comp, "IsVisible") == false then return true end
+  local ok, err = pcall(function() comp:SetVisibility(false, false) end)
+  if not ok then failOnce("hide" .. k, "hide failed", def.slot, err) end
+  return ok
+end
+
 local function missing(def, why)
   if not state.logged[def.tile] then state.logged[def.tile] = true say("head slot", def.tile, why) end
   return false
@@ -449,6 +505,7 @@ local function paintActor(pawn, def, da)
     return missing(def, "actor not found: socket " .. def.socket .. ", attached " .. table.concat(seen, ", "))
   end
   state.logged[def.tile] = nil
+  headVisible(pawn, def, comp, true)
   if def.slot == "Accessory" then seat(actor, da, h.akey) end
   local mesh, mat, eq = lookParts(da)
   return Render.setMesh(comp, mesh, mat, eq, h.key)
@@ -481,6 +538,8 @@ local function paintRemote(pawn, def, lookId)
     return false
   end
   state.logged[k] = nil
+  if lookId == Catalog.HIDE then return headVisible(pawn, def, comp, false) end
+  headVisible(pawn, def, comp, true)
   local da = lookId and getDA(lookId)
   if lookId and not da then return false end
   if def.slot == "Accessory" then seat(actor, da, h.akey) end
@@ -522,12 +581,35 @@ function Render.apply(pawn, slot, lookId, opts)
   local def = SLOTS[slot]
   if not def or not lookId or not valid(pawn) then return false end
   if not Catalog.has(getCatalog(), slot, lookId) then return false end
+  if lookId == Catalog.HIDE then return Render.hide(pawn, slot) end
   local da = getDA(lookId)
   return da ~= nil and ((opts and opts.paint) or paint)(pawn, def, da, opts and opts.lazy)
 end
 
+function Render.hide(pawn, slot)
+  local def = SLOTS[slot]
+  if not def or not valid(pawn) then return false end
+  if not def.tile then return hideClothing(pawn, def) end
+  getCatalog()
+  local comp = headComp(pawn, def)
+  return comp ~= nil and headVisible(pawn, def, comp, false)
+end
+
+function Render.wornId(slot)
+  local def, pawn = SLOTS[slot], localPawn()
+  if not (def and pawn) or prop(pawn, def.flag) ~= true then return nil end
+  if not def.tile then
+    local da = realDA(pawn, slot)
+    return da and path(da)
+  end
+  getCatalog()
+  for _, e in ipairs(repActors(pawn)) do
+    if e.slot == "Jig.PlayerSlot." .. slot then return state.byClass[e.class] end
+  end
+end
+
 function Render.buildCatalog()
-  local items, das, found, classes = {}, {}, {}, {}
+  local items, das, found, classes, byClass = {}, {}, {}, {}, {}
   for _, da in ipairs(FindAllOf("JigsawItem_DataAsset_C") or {}) do
     local p = valid(da) and path(da)
     local slot = p and Render.slotOfPath(p)
@@ -546,11 +628,12 @@ function Render.buildCatalog()
       if pcls then
         classes[slot] = classes[slot] or {}
         classes[slot][pcls] = true
+        byClass[pcls] = byClass[pcls] or p
       end
       items[#items + 1] = { id = p, slot = slot, hasModel = ok and has == true }
     end
   end
-  state.das, state.classes = das, classes
+  state.das, state.classes, state.byClass = das, classes, byClass
   state.catalog = Catalog.build(items)
   for _, slot in ipairs(ORDER) do
     dbg("catalog", slot, "found", found[slot] or 0, "usable", #Catalog.looksFor(state.catalog, slot))
@@ -575,7 +658,11 @@ function Render.looks(slot) return Catalog.looksFor(getCatalog(), slot) end
 
 function Render.applyRemote(pawn, slot, lookId)
   local def = SLOTS[slot]
-  if not def or not valid(pawn) or call(pawn, "IsLocallyControlled") == true or prop(pawn, def.flag) ~= true then return false end
+  if not def or not valid(pawn) or call(pawn, "IsLocallyControlled") == true then return false end
+  if prop(pawn, def.flag) ~= true then
+    if def.tile then headVisible(pawn, def, nil, true) end
+    return false
+  end
   if def.tile then return paintRemote(pawn, def, lookId) end
   if lookId then return Render.apply(pawn, slot, lookId, { lazy = true }) end
   local da = realDA(pawn, slot)
@@ -589,7 +676,10 @@ function Render.refresh(pawn, slot, lazy)
   if def.tile then noteOnce("flag" .. slot .. tostring(flag), "flag", def.flag, tostring(flag)) end
   if flag ~= true then
     state.worn[slot] = nil
-    if def.tile then state.logged[def.tile] = nil end
+    if def.tile then
+      state.logged[def.tile] = nil
+      headVisible(pawn, def, nil, true)
+    end
     return
   end
   local look = Catalog.resolve(getCatalog(), state.store, Render.CHAR_ID, slot, true)
