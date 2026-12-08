@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VanitySlots wardrobe mockup</title>
+<style>
+@font-face{font-family:"Roboto";font-weight:400;src:url("assets/fonts/roboto-latin.woff2") format("woff2")}
+@font-face{font-family:"Roboto";font-weight:700;src:url("assets/fonts/roboto-latin.woff2") format("woff2")}
+:root{
+  --night:#0F1517; --night-a:rgba(15,21,23,.94); --surface:#182022; --btn:#222C2F; --btn-h:#2E3B3F;
+  --ghost-h:#1C2527; --line:#263033; --bone:#E4E6E0; --dim:#8C968F; --amber:#DB751A; --amber-h:#F08C2E;
+  --ok:#7DC46A; --warn:#E5BF57; --err:#DD5E4C; --rowbg:rgba(34,44,47,.35);
+}
+*{box-sizing:border-box}
+html{background:#0A0F11;color:var(--bone);font:15px/1.45 Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input[type=range]{accent-color:var(--amber)}
+* {scrollbar-width:thin;scrollbar-color:#3A4649 transparent}
+
+.page{max-width:1500px;margin:0 auto;padding:24px 32px 40px}
+.tools{display:flex;gap:20px;align-items:center;margin:0 0 14px;color:var(--dim);font-size:14px;flex-wrap:wrap}
+.tools label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.tools .pick{display:flex;background:var(--surface);border-radius:6px;padding:3px}
+.tools .pick button{padding:6px 12px;border-radius:4px;font-weight:700}
+.tools .pick button.on{background:var(--btn-h);color:var(--bone)}
+
+/* a 1920x1080 game screen, scaled */
+.frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:8px;border:1px solid var(--line)}
+.stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.game{position:absolute;inset:0;background:url("assets/vs/backdrop.jpg") center/cover}
+.game::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.55)}
+#W.closed{display:none}
+
+/* text sizes are the UMG point sizes times 4/3 */
+.panel{position:absolute;left:180px;top:90px;width:1560px;height:900px;padding:30px 32px 22px;background:var(--night-a);border-radius:12px;display:flex;flex-direction:column}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:24px;height:59px;flex:none}
+.title{font-size:59px;font-weight:700;line-height:1;margin:0;white-space:nowrap}
+.sub{color:var(--dim);font-size:21px}
+.body{display:grid;grid-template-columns:952px 520px;gap:24px;flex:1;min-height:0;margin-top:22px}
+.left{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+.main{flex:1;display:flex;gap:20px;min-height:0;min-width:0}
+.right{display:flex;flex-direction:column;gap:14px;min-height:0}
+.right .preview{flex:1}
+.btn{background:var(--btn);border-radius:6px;font-weight:700;font-size:25px;height:60px;display:flex;align-items:center;justify-content:center}
+.btn:hover{background:var(--btn-h)}
+.btn:disabled{color:#56605D;cursor:default;background:var(--btn)}
+.btn.danger{background:#9E3B2F}
+.btn.danger:hover{background:#B8473A}
+.seg{display:flex;background:var(--surface);border-radius:6px;padding:3px}
+.seg button{flex:1;height:44px;border-radius:4px;color:var(--dim);font-weight:700;font-size:21px}
+.seg button.on{background:var(--btn-h);color:var(--bone)}
+.preview{position:relative;background:#1E2A33 url("assets/vs/preview.jpg") center/cover;border-radius:10px;overflow:hidden}
+.turn{display:flex;align-items:center;gap:14px;color:var(--dim);font-size:20px}
+.turn input{flex:1}
+.turn output{width:60px;text-align:right;font-variant-numeric:tabular-nums;color:var(--bone)}
+.fit{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ico{width:44px;height:44px;object-fit:contain;flex:none}
+.ico.off{opacity:.35}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--ok)}
+.dot.none{background:transparent;border:2px solid #45514F}
+.dot.wait{background:var(--warn)}
+.dot.hid{background:var(--dim)}
+.badge{flex:none;justify-self:end;font-size:16px;font-weight:700;line-height:1;padding:7px 12px;border-radius:999px;white-space:nowrap;color:var(--ok);background:rgba(125,196,106,.14)}
+.badge.wait{color:var(--warn);background:rgba(229,191,87,.14)}
+.badge.hid{color:var(--bone);background:rgba(140,150,143,.22)}
+.badge.none{color:var(--dim);background:none;box-shadow:inset 0 0 0 2px #36413F}
+.var{color:var(--dim);font-weight:400}
+.k{color:var(--dim);display:inline-block;width:62px}
+.no{color:var(--dim)}
+.back{flex:none;height:44px;background:var(--btn);border-radius:6px;font-weight:700;font-size:21px;display:flex;align-items:center;justify-content:center;padding:0 18px;white-space:nowrap}
+.back:hover{background:var(--btn-h)}
+
+/* slot list: rows and rail cells share height, gap, padding and icon size, so icons never move */
+.ov,.irail{display:flex;flex-direction:column;gap:6px;min-height:0}
+.ov{flex:1;min-width:0}
+.ov .row{display:grid;grid-template-columns:44px 190px minmax(0,1fr) 128px;align-items:center;gap:14px;padding:0 16px;border-radius:6px;text-align:left;border:2px solid transparent;flex:1;min-height:0;background:var(--rowbg)}
+.ov .row:hover,.ib:hover{background:var(--btn-h)}
+.ov .lines{display:flex;flex-direction:column;gap:2px;min-width:0}
+.slot{font-weight:700;font-size:21px}
+.state{font-size:19px;color:var(--dim)}
+.state em{font-style:normal;color:var(--bone)}
+
+/* slot open: icon rail plus drawer */
+.irail{width:88px;flex:none}
+.ib{flex:1;min-height:0;border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 0 0 16px;border:2px solid transparent;background:var(--rowbg)}
+.ib.sel{background:var(--btn);border-color:var(--amber)}
+.looks{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.drawer{background:var(--surface);border-radius:10px;padding:16px 12px 12px 14px;box-shadow:-18px 0 30px rgba(0,0,0,.35);margin-left:-6px}
+.lh{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:10px;min-height:44px}
+.lh h3{font-size:32px;margin:0;white-space:nowrap}
+.lh .sub{white-space:nowrap}
+.wornline{font-size:20px;color:var(--dim);margin:0 0 14px}
+.wornline b{color:var(--bone)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start;flex:1;min-height:0;overflow:auto;padding-right:4px}
+.look{display:flex;align-items:center;gap:10px;height:54px;padding:0 12px;border-radius:6px;background:var(--btn);font-size:23px;text-align:left;white-space:nowrap;overflow:hidden;border:2px solid transparent;min-width:0}
+.look:hover{background:var(--btn-h)}
+.look > .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.look.sel{border-color:var(--amber);background:#2A2219}
+.look.sel::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--amber);flex:none}
+.look.sys{color:var(--dim)}
+.look .tagw{font-size:16px;font-weight:700;color:var(--dim);border:2px solid #36413F;border-radius:999px;padding:2px 8px;flex:none}
+.legend{flex:none;height:24px;display:flex;align-items:center;gap:26px;padding-left:18px;font-size:17px;color:var(--dim)}
+.legend span{display:flex;align-items:center;gap:8px;white-space:nowrap}
+
+/* reset confirmation */
+.modal{display:none;position:absolute;inset:0;border-radius:12px;background:rgba(0,0,0,.62);align-items:center;justify-content:center;z-index:5}
+.modal.on{display:flex}
+.dlg{width:640px;background:var(--surface);border-radius:12px;padding:32px 34px 28px;box-shadow:0 24px 60px rgba(0,0,0,.5);border:1px solid var(--line)}
+.dlg h3{font-size:32px;margin:0 0 12px}
+.dlg p{font-size:20px;color:var(--dim);margin:0 0 16px}
+.dlg .aff{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:19px;color:var(--bone);margin-bottom:26px}
+.dlg .aff > span{display:flex;align-items:center;gap:8px}
+.dlgb{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* widget map overlay */
+.map [data-umg]{outline:1px dashed rgba(219,117,26,.8);outline-offset:-1px;position:relative}
+.map [data-umg]::before{content:attr(data-umg);position:absolute;z-index:9;top:0;left:0;background:#DB751A;color:#14100B;font:700 12px/1 Roboto,sans-serif;padding:3px 5px;border-radius:0 0 4px 0;white-space:nowrap;pointer-events:none}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="tools">
+    <span class="pick" id="statePick"><button data-st="over" class="on">Slot list</button><button data-st="open">Slot open</button><button data-st="ask">Reset dialog</button></span>
+    <label><input type="checkbox" id="mapToggle"> Show widget map</label>
+  </div>
+  <div class="frame" id="frame"><div class="stage" id="stage">
+    <div class="game"></div>
+    <section id="W"></section>
+  </div></div>
+</main>
+
+<script>
+const SLOTS = [
+  ["Facewear","Facewear"],["Headwear","Headwear"],["Eyewear","Eyewear"],["Accessory","Accessory"],["Torso","Torso"],
+  ["Gloves","Gloves"],["Legs","Legs"],["Feet","Feet"],["BodyArmor","Body armor"],["Backpack","Backpack"]];
+const label = Object.fromEntries(SLOTS);
+const L = s => s.split("|").map(x => { const m = x.match(/^(.*?)(?:\s#(\S+))?$/); return {name:m[1], v:m[2]||""}; });
+const CAT = {
+  Torso: L("Black Military Jacket|Black Ops Jacket|Black Plaid Shirt|Black Puffy Coat|Black Shirt|Blue Plaid Shirt|Blue Puffy Coat|Blue Shirt|Brown Shirt|Camo Shirt|Ghillie Suit Top #Fall|Ghillie Suit Top #Green|Green Puffy Coat|Green Shirt|Hawaiian Shirt|Heavy Coat #1|Heavy Coat #2|Military Jacket|Office Shirt|Oil Rig Jacket|Orange Plaid Shirt|Orange Puffy Coat|Orange Shirt|Paramedic Jacket|Police Jacket #1|Police Jacket #2|Police Shirt #1|Police Shirt #2|Polo Shirt #1|Polo Shirt #2|Polo Shirt #3|Polo Shirt #4|Red Plaid Shirt|Red Shirt|Rider Jacket|Riot Police Jacket|Sheriff Jacket|Wanderer Jacket|Windbreaker Jacket #1|Windbreaker Jacket #2|Winter Coat"),
+  Legs: L("Black Heavy Jeans|Black Military Pants|Black Ops Pants|Blue Cargo Pants|Blue Heavy Jeans|Blue Shorts|Brown Heavy Jeans|Camo Skirt|Cargo Pants|Ghillie Pants #Fall|Ghillie Pants #Green|Green Shorts|Kitted Out Pants #1|Kitted Out Pants #2|Kitted Out Pants #3|Large Pocketed Pants #1|Large Pocketed Pants #2|Military Pants|Office Pants|Oil Rig Pants|Orange Shorts|Padded Jeans|Paramedic Pants|Police Pants|Riot Pants|Sheriff Pants|Tracksuit Pants|Wanderer Pants|Work Pants #1|Work Pants #2"),
+  Feet: L("Boots #1|Boots #2|Ghillie Boots #Fall|Ghillie Boots #Green|Hunting Boots #1|Hunting Boots #2|Hunting Boots #3|Military Boots #1|Military Boots #2|Military Boots #3|Office Shoes|Oil Rig Boots|Police Boots|Riot Boots|Sport Shoes #1|Sport Shoes #2|Trail Shoes #1|Trail Shoes #2|Work Boots"),
+  Gloves: L("Arm Wraps #1|Arm Wraps #2|Arm Wraps #3|Black Fingerless Gloves|Black Gloves|Black Military Gloves|Blue Gloves|Ghillie Gloves #Fall|Ghillie Gloves #Green|Green Gloves|Military Gloves|Orange Gloves|Riot Gloves"),
+  BodyArmor: L("Black Ops Plate Carrier|Body Armor #1|Body Armor #2|Carry Vest|Ghillie Body Armor #Fall|Ghillie Body Armor #Green|Heavy Military Body Armor #1|Heavy Military Body Armor #2|Hunter's Vest|Leather Vest|Makeshift Metal Armor|Makeshift Wooden Armor|Military Plate Carrier #1|Military Plate Carrier #2|Plate Carrier #1|Plate Carrier #2|Plate Carrier #3|Police Plate Carrier|Riot Police Body Armor|Sheriff Plate Carrier|Spec Ops Plate Carrier"),
+  Headwear: L("Baseball Helmet|Beanie #1|Beanie #2|Beanie #3|Beret #1|Beret #2|Biker's Helmet|Black Ops Helmet|Cap #1|Cap #2|Cowboy's Hat|Football Helmet|Ghillie Hood #Fall|Ghillie Hood #Green|Military Tactical Helmet #1|Military Tactical Helmet #2|Military Tactical Helmet #3|Oil Rig Tactical Helmet|Police Cap|Riot Helmet|Sheriff's Hat|Spec Ops Helmet|Trapper Hat #1|Trapper Hat #2"),
+  Facewear: L("Black Enhanced Military Respirator|Black Face Mask|Camo Face Mask|Enhanced Military Respirator|Filter Mask|Ghillie Face Mask #Fall|Ghillie Face Mask #Green|Hazmat Respirator|Hockey Mask|Military Respirator|Skull Face Mask|Welder's Mask"),
+  Eyewear: L("Aviators|Civilian NVG|Glasses #1|Glasses #2|Military NVG|Spec Ops NVG"),
+  Accessory: L("Military Tactical Headset|Scarf|Shemagh #1|Shemagh #2|Shemagh #3"),
+  Backpack: L("Alice Backpack|Coyote Backpack|Dry Bag|Duffle Bag|Hiking Backpack #1|Hiking Backpack #2|Hiking Backpack #3|Laboratory Backpack|Large Black Military Backpack|Large Coyote Backpack|Med Bag|Military Backpack|School Backpack|Small Survival Backpack")
+};
+const HIDE = "hide";
+const key = it => it.name + (it.v ? " #" + it.v : "");
+const show = it => '<span class="n">' + it.name + (it.v ? ' <span class="var">· ' + it.v + "</span>" : "") + "</span>";
+const plain = k => k ? k.replace(" #", " · ") : "";
+const worn = {Torso:"Military Jacket",Legs:"Black Ops Pants",Feet:"Military Boots #2",Gloves:"Black Military Gloves",BodyArmor:"Heavy Military Body Armor #2",Headwear:"Military Tactical Helmet #1",Facewear:"Military Respirator",Eyewear:null,Accessory:"Military Tactical Headset",Backpack:"Large Black Military Backpack"};
+const look = {Torso:"Black Ops Jacket",Legs:"Black Heavy Jeans",Feet:null,Gloves:HIDE,BodyArmor:"Black Ops Plate Carrier",Headwear:"Military Tactical Helmet #3",Facewear:"Black Enhanced Military Respirator",Eyewear:"Aviators",Accessory:null,Backpack:null};
+let cur = null, lastSlot = "Legs", ask = false, closed = false;
+
+const icon = s => '<img class="ico' + (worn[s] ? "" : " off") + '" src="assets/vs/' + s + '.png" alt="">';
+const state = s => look[s] === HIDE ? "hid" : look[s] ? (worn[s] ? "on" : "wait") : "none";
+const CLS = {on:"", wait:"wait", none:"none", hid:"hid"};
+const BADGE = {on:"Look on", wait:"Not worn", hid:"Hidden", none:"No look"};
+const dot = s => '<span class="dot ' + CLS[state(s)] + '"></span>';
+const badge = st => '<span class="badge ' + CLS[st] + '">' + BADGE[st] + "</span>";
+const lookVal = s => look[s] === HIDE ? "Hidden" : look[s] ? plain(look[s]) : '<span class="no">None</span>';
+const wornVal = s => worn[s] ? plain(worn[s]) : '<span class="no">Nothing</span>';
+const wornLine = s => worn[s] ? "You wear <b>" + plain(worn[s]) + "</b>. " + (look[s] === HIDE ? "It is hidden: the slot looks empty." : "Pick a look to show instead, or hide it.") : '<span style="color:var(--warn)">Nothing worn here. A look shows once you wear an item.</span>';
+
+const ledger = () => '<div class="ov" data-umg="VerticalBox › Button ×10">' + SLOTS.map(([s, n]) =>
+  '<button class="row" data-cur="' + s + '">' + icon(s) + '<span class="slot fit">' + n + '</span><span class="lines">' +
+  '<span class="state fit"><span class="k">Look</span><em>' + lookVal(s) + '</em></span><span class="state fit"><span class="k">Worn</span>' + wornVal(s) + "</span></span>" + badge(state(s)) + "</button>").join("") + "</div>";
+const rail = () => '<nav class="irail" data-umg="same VerticalBox, text collapsed">' + SLOTS.map(([s, n]) =>
+  '<button class="ib' + (cur === s ? " sel" : "") + '" data-cur="' + s + '" title="' + n + '">' + icon(s) + dot(s) + "</button>").join("") + "</nav>";
+const lookButtons = s => {
+  const b = (k, inner, sys) => '<button class="look' + (sys ? " sys" : "") + ((look[s] || "") === k ? " sel" : "") + '" data-s="' + s + '" data-k="' + k + '">' + inner + "</button>";
+  return b("", '<span class="n">Show worn item</span>', 1) + b(HIDE, '<span class="n">Hide item</span>', 1) +
+    CAT[s].map(it => b(key(it), show(it) + (key(it) === worn[s] ? '<span class="tagw">Worn</span>' : ""))).join("");
+};
+const drawer = s => '<div class="looks drawer" data-umg="Border (surface)">' +
+  '<div class="lh"><span style="display:flex;align-items:center;gap:16px;min-width:0"><button class="back" data-back="1">‹ Back</button><h3>' + label[s] + ' looks</h3></span><span class="sub">' + CAT[s].length + " looks</span></div>" +
+  '<p class="wornline">' + wornLine(s) + "</p>" +
+  '<div class="grid" data-umg="ScrollBox › UniformGridPanel (2 col)">' + lookButtons(s) + "</div></div>";
+const legend = '<div class="legend" data-umg="HorizontalBox, both states">' +
+  ["on", "wait", "hid", "none"].map(st => '<span><span class="dot ' + CLS[st] + '"></span>' + BADGE[st] + "</span>").join("") + "</div>";
+const right = '<div class="right">' +
+  '<div class="seg" data-umg="HorizontalBox › Button ×2"><button class="on" data-frame="slot">This slot</button><button data-frame="body">Whole body</button></div>' +
+  '<div class="preview" data-umg="Image (render target)"></div>' +
+  '<div class="turn" data-umg="Slider"><span>Turn</span><input type="range" min="0" max="360" value="180" class="turnInput"><output>0°</output></div>' +
+  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><button class="btn" data-ask="1">Reset all looks</button><button class="btn" data-close="1">Close Wardrobe</button></div></div>';
+const setSlots = () => SLOTS.filter(([s]) => look[s]);
+const dialog = () => { const n = setSlots();
+  return '<div class="dlg" role="alertdialog" aria-labelledby="dlgT" data-umg="Border (surface) › VerticalBox"><h3 id="dlgT">Reset all looks?</h3>' +
+    "<p>" + n.length + (n.length === 1 ? " slot goes" : " slots go") + " back to showing what you wear. Hidden items show again.</p>" +
+    '<p class="aff">' + n.map(([s, l]) => '<span><span class="dot ' + CLS[state(s)] + '"></span>' + l + "</span>").join("") + "</p>" +
+    '<div class="dlgb"><button class="btn" data-cancel="1">Cancel</button><button class="btn danger" data-reset="1">Reset</button></div></div>'; };
+
+function render(){
+  const w = document.getElementById("W");
+  if (!w.firstChild) w.innerHTML = '<div class="panel" data-umg="Border (night 94%)"><div class="head"><h2 class="title">Wardrobe</h2><span class="sub">A look changes how an item appears. Its stats stay.</span></div>' +
+    '<div class="body"><div class="left"></div>' + right + '</div><div class="modal" data-umg="Border (veil) › centered SizeBox"></div></div>';
+  w.classList.toggle("closed", closed);
+  w.querySelector(".left").innerHTML = '<div class="main">' + (cur ? rail() + drawer(cur) : ledger()) + "</div>" + legend;
+  w.querySelector("[data-ask]").disabled = !setSlots().length;
+  const m = w.querySelector(".modal"); m.classList.toggle("on", ask); m.innerHTML = ask ? dialog() : "";
+  if (ask) m.querySelector("[data-cancel]").focus();
+  document.querySelectorAll("#statePick button").forEach(b => b.classList.toggle("on", !closed && b.dataset.st === (ask ? "ask" : cur ? "open" : "over")));
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.st) { closed = false; ask = t.dataset.st === "ask"; if (!ask) cur = t.dataset.st === "open" ? lastSlot : null; }
+  else if (t.dataset.ask) ask = true;
+  else if (t.dataset.cancel) ask = false;
+  else if (t.dataset.reset) { SLOTS.forEach(([s]) => look[s] = null); ask = false; }
+  else if (ask) return;
+  else if (t.dataset.close) closed = true;
+  else if (t.dataset.back) cur = null;
+  else if (t.dataset.cur) cur = cur === t.dataset.cur ? null : (lastSlot = t.dataset.cur);
+  else if ("k" in t.dataset && t.dataset.s) look[t.dataset.s] = t.dataset.k || null;
+  else if (t.dataset.frame) { t.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === t)); return; }
+  else return;
+  render();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !closed) { closed = true; ask = false; render(); } });
+document.addEventListener("input", e => {
+  if (e.target.classList.contains("turnInput")) e.target.nextElementSibling.textContent = (+e.target.value - 180) + "°";
+});
+document.getElementById("mapToggle").addEventListener("change", e => document.getElementById("stage").classList.toggle("map", e.target.checked));
+
+function fit(){ const f = document.getElementById("frame"); document.getElementById("stage").style.transform = "scale(" + f.clientWidth / 1920 + ")"; }
+addEventListener("resize", fit);
+render(); fit();
+</script>
+</body>
+</html>
